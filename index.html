@@ -61,6 +61,21 @@ th{color:var(--muted);font-weight:650}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));background:#111827;color:#fff;padding:12px 18px;border-radius:14px;max-width:90vw;z-index:40;font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 .toast.error{background:#b91c1c}
 svg text{font-family:inherit}
+.donutWrap{display:flex;flex-direction:column;align-items:center;gap:6px}
+.donut{width:min(300px,78vw);height:auto}
+.donut circle.seg{transition:opacity .25s,stroke-width .25s;cursor:pointer}
+.donut.dim circle.seg{opacity:.22}
+.donut.dim circle.seg.on{opacity:1}
+.pieLegend{width:100%;margin-top:8px}
+.pieRow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:none;border-top:1px solid var(--line);padding:11px 4px;font-size:16px;cursor:pointer;color:var(--ink);min-height:48px}
+.pieRow:first-child{border-top:none}
+.pieRow i{width:14px;height:14px;border-radius:5px;flex:none}
+.pieRow .nm{flex:1;font-weight:600}
+.pieRow .pc{color:var(--muted);font-variant-numeric:tabular-nums}
+.pieRow .am{font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pieRow.on{background:#f0f7f3;border-radius:12px}
+tr.total td{font-weight:800;border-top:2px solid var(--line)}
+tr.sub td:first-child{padding-left:22px;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -136,7 +151,7 @@ svg text{font-family:inherit}
     </div>
     <div class="card">
       <h2>About the data</h2>
-      <p class="sub small" id="aboutData">Snapshots are 6-monthly (June / December) from 2014, imported from statements. Current view uses the latest snapshot.</p>
+      <p class="sub small" id="aboutData">Monthly snapshots (refreshed on the 28th) from INDmoney, Zerodha and statements; earlier history imported where available. Current view uses the latest snapshot.</p>
     </div>
   </section>
 </main>
@@ -314,7 +329,7 @@ function renderAll(){
   const snaps=snapshots();
   if(!snaps.length){
     $("#dataMeta").textContent="Connected to finance-data · no snapshots yet";
-    renderEmpty("No snapshots yet","Your private finance-data repo is connected. Once statements are imported as 6-monthly snapshots (since 2014), current assets, loans, net worth and the trend will appear here.");
+    renderEmpty("No snapshots yet","Your private finance-data repo is connected. Once statements are imported as monthly snapshots, current assets, loans, net worth and the trend will appear here.");
     return;
   }
   const latest=snaps[snaps.length-1];
@@ -322,13 +337,57 @@ function renderAll(){
   renderCurrent(latest,snaps);
   renderTrend();
 }
+
+function donutCard(latest,themes,assets,net){
+  const rows=(DATA.themes||[]).map((t,i)=>({id:t.id,label:t.label,amt:themes[t.id]||0,color:colorFor(t.id,i)}))
+    .filter(r=>r.amt>0).sort((a,b)=>b.amt-a.amt);
+  if(!rows.length||assets<=0)return "";
+  const R=84,C=2*Math.PI*R;let acc=0;
+  const segs=rows.map((r,i)=>{
+    const frac=r.amt/assets,len=Math.max(frac*C-2,0.5),off=-acc*C;acc+=frac;
+    return `<circle class="seg" data-i="${i}" cx="110" cy="110" r="${R}" fill="none" stroke="${r.color}" stroke-width="30" stroke-dasharray="${len.toFixed(2)} ${(C-len).toFixed(2)}" stroke-dashoffset="${off.toFixed(2)}" transform="rotate(-90 110 110)"><title>${esc(r.label)} ${esc(inr(r.amt))} (${(frac*100).toFixed(1)}%)</title></circle>`;
+  }).join("");
+  const legend=rows.map((r,i)=>`<button type="button" class="pieRow" data-i="${i}" aria-pressed="false"><i style="background:${r.color}"></i><span class="nm">${esc(r.label)}</span><span class="pc">${(r.amt/assets*100).toFixed(1)}%</span><span class="am" title="${esc(inr(r.amt))}">${esc(compact(r.amt))}</span></button>`).join("");
+  return `<div class="card"><div class="themeHead"><h2 style="margin:0">Allocation split</h2><span class="small muted">${esc(niceDate(latest.date))}</span></div>
+  <div class="donutWrap"><svg class="donut" id="donutSvg" viewBox="0 0 220 220" role="img" aria-label="Donut chart of assets by theme">
+  <circle cx="110" cy="110" r="${R}" fill="none" stroke="#eef2f7" stroke-width="30"/>${segs}
+  <text id="donutCentreLabel" x="110" y="102" text-anchor="middle" font-size="13" fill="#6b7280" letter-spacing="1">NET WORTH</text>
+  <text id="donutCentreValue" x="110" y="130" text-anchor="middle" font-size="27" font-weight="800" fill="#111827">${esc(compact(net))}</text>
+  <text id="donutCentreSub" x="110" y="150" text-anchor="middle" font-size="13" fill="#6b7280">${esc(inr(net))}</text></svg>
+  <div class="pieLegend" id="pieLegend">${legend}</div></div></div>
+  <script type="application/json" id="donutData">${JSON.stringify(rows.map(r=>({label:r.label,amt:r.amt,pct:+(r.amt/assets*100).toFixed(1)}))).replace(/</g,"\\u003c")}<\/script>`;
+}
+function wireDonut(net){
+  const svg=$("#donutSvg");if(!svg)return;
+  let rows=[];try{rows=JSON.parse($("#donutData").textContent)}catch{}
+  let active=-1;
+  const set=i=>{
+    active=(active===i?-1:i);
+    svg.classList.toggle("dim",active>=0);
+    $$("#donutSvg circle.seg").forEach(c=>c.classList.toggle("on",+c.dataset.i===active));
+    $$("#pieLegend .pieRow").forEach(b=>{const on=+b.dataset.i===active;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)});
+    if(active>=0&&rows[active]){
+      $("#donutCentreLabel").textContent=rows[active].label.toUpperCase();
+      $("#donutCentreValue").textContent=compact(rows[active].amt);
+      $("#donutCentreSub").textContent=rows[active].pct+"% · "+inr(rows[active].amt);
+    }else{
+      $("#donutCentreLabel").textContent="NET WORTH";
+      $("#donutCentreValue").textContent=compact(net);
+      $("#donutCentreSub").textContent=inr(net);
+    }
+  };
+  $$("#donutSvg circle.seg").forEach(c=>{c.addEventListener("click",()=>set(+c.dataset.i));c.addEventListener("mouseenter",()=>{if(active<0)set(+c.dataset.i)});c.addEventListener("mouseleave",()=>{if(active>=0)set(active)})});
+  $$("#pieLegend .pieRow").forEach(b=>b.addEventListener("click",()=>set(+b.dataset.i)));
+}
+
 function renderCurrent(latest,snaps){
   const {themes,assets,loans,net}=totals(latest);
   const prev=snaps.length>1?totals(snaps[snaps.length-2]):null;
   const change=prev?net-prev.net:null;
   const ageDays=Math.floor((Date.now()-new Date(latest.date+"T00:00:00Z"))/86400000);
   let html="";
-  if(ageDays>200)html+=`<div class="warn">Latest snapshot is ${ageDays} days old (${esc(niceDate(latest.date))}). Import a newer statement set to refresh.</div>`;
+  if(ageDays>45)html+=`<div class="warn">Latest snapshot is ${ageDays} days old (${esc(niceDate(latest.date))}). Import a newer statement set to refresh.</div>`;
+  html+=donutCard(latest,themes,assets,net);
   html+=`<div class="card hero"><div class="label">Net worth</div><div class="big" title="${esc(inr(net))}">${esc(compact(net))}</div>
     <div class="small" style="opacity:.9">${esc(inr(net))}${change!==null?` · <span>${change>=0?"▲":"▼"} ${esc(compact(Math.abs(change)))} since ${esc(niceDate(snaps[snaps.length-2].date))}</span>`:""}</div>
     <div class="row"><span>Assets<b title="${esc(inr(assets))}">${esc(compact(assets))}</b></span>
@@ -353,6 +412,7 @@ function renderCurrent(latest,snaps){
   html+=`<div class="card"><div class="themeHead"><h2 style="margin:0">Loans</h2><span class="amt" title="${esc(inr(loans))}">${esc(compact(loans))}</span></div>${loanRows||'<p class="sub small">No loans recorded.</p>'}</div>`;
   if(latest.notes)html+=`<div class="card"><h2>Notes</h2><p class="sub">${esc(latest.notes)}</p></div>`;
   $("#tab-current").innerHTML=html;
+  wireDonut(net);
 }
 function renderTrend(){
   const snaps=snapshots();
@@ -390,7 +450,7 @@ function trendGraph(snaps){
   const first=series[0],last=series[series.length-1];
   const growth=first.net!==0?((last.net-first.net)/Math.abs(first.net)*100):null;
   return `<div class="card"><h2>Assets by theme, net worth line</h2>
-    <p class="sub small">6-monthly snapshots, ${esc(niceDate(snaps[0].date))} → ${esc(niceDate(snaps[snaps.length-1].date))}${growth!==null?` · net worth ${growth>=0?"+":""}${growth.toFixed(0)}% over the period`:""}</p>
+    <p class="sub small">Monthly snapshots, ${esc(niceDate(snaps[0].date))} → ${esc(niceDate(snaps[snaps.length-1].date))}${growth!==null?` · net worth ${growth>=0?"+":""}${growth.toFixed(0)}% over the period`:""}</p>
     <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Stacked area chart of assets by theme with net worth line">
     <line x1="${padL}" y1="${y(0).toFixed(1)}" x2="${W-padR}" y2="${y(0).toFixed(1)}" stroke="#d1d5db"/>
     ${paths}<polyline points="${netLine}" fill="none" stroke="#111827" stroke-width="3" stroke-linejoin="round"/>${dots}${labels}</svg>
@@ -398,15 +458,25 @@ function trendGraph(snaps){
 }
 function trendTable(snaps){
   const themes=DATA.themes||[];
-  const head=`<tr><th>Snapshot</th>${themes.map(t=>`<th>${esc(t.label)}</th>`).join("")}<th>Assets</th><th>Loans</th><th>Net worth</th><th>Change</th></tr>`;
-  let prevNet=null;
-  const rows=snaps.map(s=>{
-    const t=totals(s);
-    const change=prevNet===null?null:t.net-prevNet;prevNet=t.net;
-    const cell=v=>`<td title="${esc(inr(v||0))}">${v?esc(compact(v)):"—"}</td>`;
-    return `<tr><td>${esc(niceDate(s.date))}</td>${themes.map(th=>cell(t.themes[th.id]||0)).join("")}${cell(t.assets)}${cell(t.loans)}<td title="${esc(inr(t.net))}"><b>${esc(compact(t.net))}</b></td><td class="${change===null?"":change>=0?"pos":"neg"}" title="${change===null?"":esc(inr(change))}">${change===null?"—":(change>=0?"+":"−")+esc(compact(Math.abs(change)).replace("₹","₹"))}</td></tr>`;
-  }).join("");
-  return `<div class="card"><h2>6-monthly snapshots</h2><p class="sub small">Compact ₹ lakh/crore; exact amount on long-press/hover. Change is net worth vs previous snapshot.</p>
+  const series=snaps.map(s=>({date:s.date,snap:s,...totals(s)}));
+  const head=`<tr><th></th>${series.map(s=>`<th>${esc(niceDate(s.date))}</th>`).join("")}</tr>`;
+  const cell=v=>`<td title="${esc(inr(v||0))}">${v?esc(compact(v)):"—"}</td>`;
+  let rows="";
+  themes.forEach(th=>{
+    rows+=`<tr class="total"><td>${esc(th.label)}</td>${series.map(s=>cell(s.themes[th.id]||0)).join("")}</tr>`;
+    (DATA.accounts||[]).filter(a=>a.theme===th.id).forEach(a=>{
+      rows+=`<tr class="sub"><td>${esc(a.label)}</td>${series.map(s=>cell(Number(s.snap.values?.[a.id])||0)).join("")}</tr>`;
+    });
+  });
+  rows+=`<tr class="total"><td>Assets</td>${series.map(s=>cell(s.assets)).join("")}</tr>`;
+  rows+=`<tr><td>Liabilities</td>${series.map(s=>cell(s.loans)).join("")}</tr>`;
+  rows+=`<tr class="total"><td>Net worth</td>${series.map(s=>`<td title="${esc(inr(s.net))}">${esc(compact(s.net))}</td>`).join("")}</tr>`;
+  rows+=`<tr><td>Change vs prev</td>${series.map((s,i)=>{
+    if(i===0)return "<td>—</td>";
+    const ch=s.net-series[i-1].net;
+    return `<td class="${ch>=0?"pos":"neg"}" title="${esc(inr(ch))}">${ch>=0?"+":"−"}${esc(compact(Math.abs(ch)))}</td>`;
+  }).join("")}</tr>`;
+  return `<div class="card"><h2>Monthly snapshots</h2><p class="sub small">Rows are themes and accounts; columns are snapshot months. Compact ₹ lakh/crore; exact amount on long-press/hover. Scroll sideways for older months.</p>
     <div class="tableWrap"><table>${head}${rows}</table></div></div>`;
 }
 
