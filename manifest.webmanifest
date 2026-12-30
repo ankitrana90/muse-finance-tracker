@@ -1,1 +1,25 @@
-{"background_color":"#f6f7f9","display":"standalone","name":"Muse Finance Tracker","short_name":"Finance","start_url":".","theme_color":"#f6f7f9"}
+{
+  "name": "Muse Finance Tracker",
+  "short_name": "Finance",
+  "description": "Net worth, allocation split and monthly trend \u2014 private data, premium view.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f2f5f3",
+  "theme_color": "#073b2a",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
