@@ -89,6 +89,17 @@ svg text{font-family:inherit}
 .pieRow .pc{color:var(--muted);font-variant-numeric:tabular-nums}
 .pieRow .am{font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
 .pieRow.on{background:#f0f7f3;border-radius:12px}
+details.holdFold{margin:2px 0 10px;background:#f8faf9;border:1px solid var(--line);border-radius:14px;padding:0 12px}
+details.holdFold>summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:650;color:var(--accent)}
+details.holdFold>summary::-webkit-details-marker{display:none}
+details.holdFold .chev{transition:transform .35s var(--ease);color:var(--muted);font-size:18px}
+details.holdFold[open ] .chev{transform:rotate(90deg)}
+.holdWrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -12px;padding:0 12px 10px}
+table.hold{font-size:13.5px}
+table.hold th,table.hold td{padding:7px 8px;font-variant-numeric:tabular-nums}
+table.hold td:first-child{white-space:normal;min-width:150px;font-weight:600;background:transparent;position:static}
+table.hold th:first-child{background:transparent;position:static}
+.holdSrc{font-size:12.5px;color:var(--muted);padding:0 0 10px}
 tr.total td{font-weight:800;border-top:2px solid var(--line)}
 tr.sub td:first-child{padding-left:22px;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -395,6 +406,22 @@ function wireDonut(net){
   $$("#pieLegend .pieRow").forEach(b=>b.addEventListener("click",()=>set(+b.dataset.i)));
 }
 
+function holdingsHtml(latest,acctId){
+  const det=latest.details?.[acctId];
+  const rows=[...(det?.holdings||[])].filter(h=>h&&h.name).sort((a,b)=>(b.current||0)-(a.current||0));
+  if(!rows.length)return "";
+  const num=(v,d=2)=>Number.isFinite(v)?v.toLocaleString("en-IN",{maximumFractionDigits:d}):"—";
+  const body=rows.map(h=>{
+    const pnl=Number.isFinite(h.pnl)?h.pnl:(Number.isFinite(h.current)&&Number.isFinite(h.invested)?h.current-h.invested:null);
+    const pct=Number.isFinite(h.pnlPct)?h.pnlPct:(pnl!==null&&h.invested?pnl/h.invested*100:null);
+    const cls=pnl===null?"":(pnl>=0?"pos":"neg");
+    return `<tr><td>${esc(h.name)}</td><td>${num(h.qty,3)}</td><td>${Number.isFinite(h.avg)?num(h.avg):"—"}</td><td>${Number.isFinite(h.price)?num(h.price):"—"}</td><td>${Number.isFinite(h.invested)?esc(compact(h.invested)):"—"}</td><td title="${esc(Number.isFinite(h.current)?inr(h.current):"")}"><b>${Number.isFinite(h.current)?esc(compact(h.current)):"—"}</b></td><td class="${cls}">${pnl===null?"—":esc(compact(pnl))+(pct!==null?` (${pct>=0?"+":""}${pct.toFixed(1)}%)`:"")}</td></tr>`;
+  }).join("");
+  const sips=(det.sips||[]).length?`<div class="holdSrc">Active SIPs: ${det.sips.map(s=>`${esc(s.name)} — ${esc(inr(s.amount))} ${esc(s.frequency||"")}`).join(" · ")}</div>`:"";
+  return `<details class="holdFold"><summary><span>Holdings (${rows.length})</span><span class="chev">›</span></summary>
+    <div class="holdWrap"><table class="hold"><thead><tr><th>Holding</th><th>Qty / units</th><th>Avg</th><th>Price / NAV</th><th>Invested</th><th>Current</th><th>P&amp;L</th></tr></thead><tbody>${body}</tbody></table></div>
+    ${sips}<div class="holdSrc">${esc(det.source||"Detail")}${det.asOf?` · as of ${esc(niceDate(det.asOf))}`:""} · detail values may differ slightly from snapshot total (market/NAV timing)</div></details>`;
+}
 function renderCurrent(latest,snaps){
   const {themes,assets,loans,net}=totals(latest);
   const prev=snaps.length>1?totals(snaps[snaps.length-2]):null;
@@ -413,7 +440,7 @@ function renderCurrent(latest,snaps){
     const accts=(DATA.accounts||[]).filter(a=>a.theme===theme.id);
     const rows=accts.map(a=>{
       const v=Number(latest.values?.[a.id]);
-      return `<div class="acct"><span>${esc(a.label)}${a.institution&&a.institution!==a.label?` <span class="muted small">${esc(a.institution)}</span>`:""}</span><b title="${esc(Number.isFinite(v)?inr(v):"")}">${Number.isFinite(v)?esc(compact(v)):"—"}</b></div>`;
+      return `<div class="acct"><span>${esc(a.label)}${a.institution&&a.institution!==a.label?` <span class="muted small">${esc(a.institution)}</span>`:""}</span><b title="${esc(Number.isFinite(v)?inr(v):"")}">${Number.isFinite(v)?esc(compact(v)):"—"}</b></div>${holdingsHtml(latest,a.id)}`;
     }).join("");
     const share=assets>0?amt/assets*100:0;
     html+=`<div class="card"><details class="fold"${i<2?" open":""}><summary><div class="themeHead"><h2 style="margin:0">${esc(theme.label)}</h2><span style="display:flex;align-items:center;gap:8px"><span class="amt" title="${esc(inr(amt))}">${esc(compact(amt))}</span><span class="chev">›</span></span></div>
