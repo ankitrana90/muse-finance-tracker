@@ -102,6 +102,14 @@ table.hold th:first-child{background:transparent;position:static}
 .holdSrc{font-size:12.5px;color:var(--muted);padding:0 0 10px}
 tr.total td{font-weight:800;border-top:2px solid var(--line)}
 tr.sub td:first-child{padding-left:22px;color:var(--muted)}
+.profileSeg{position:sticky;top:calc(10px + env(safe-area-inset-top));z-index:15;display:flex;gap:4px;background:rgba(255,255,255,.66);backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);border:1px solid rgba(255,255,255,.7);border-radius:20px;padding:5px;margin:16px 0 4px;box-shadow:0 14px 34px -16px rgba(7,59,42,.35),inset 0 1px 0 rgba(255,255,255,.85)}
+.profileSeg button{flex:1;border:none;background:transparent;padding:11px 4px;border-radius:15px;font-size:16px;font-weight:680;color:var(--muted);cursor:pointer;min-height:50px;transition:all .3s var(--ease)}
+.profileSeg button:active{transform:scale(.96)}
+.profileSeg button.active{background:linear-gradient(150deg,#0a7d4f,#0b5cad);color:#fff;box-shadow:0 8px 20px -6px rgba(10,125,79,.55)}
+.profileTag{display:inline-block;font-size:12px;font-weight:700;color:var(--accent);background:#e7f4ec;border-radius:99px;padding:2px 8px;margin-left:6px;vertical-align:2px}
+.awaitHero{text-align:center;padding:34px 22px}
+.awaitHero .ring{width:92px;height:92px;margin:0 auto 14px;border-radius:50%;border:14px solid #e5e7eb;border-top-color:#0a7d4f;border-right-color:#0b5cad;opacity:.85}
+.awaitHero .big{font-size:44px;font-weight:800;letter-spacing:-.03em;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -141,11 +149,17 @@ tr.sub td:first-child{padding-left:22px;color:var(--muted)}
   <header class="top">
     <div>
       <div class="brand"><img class="brandmark" src="icons/icon.svg" alt="" width="44" height="44"><span>Muse Finance Tracker</span></div>
-      <h1>Where do I<br>stand?</h1>
+      <h1 id="headline">Where do I<br>stand?</h1>
       <p class="sub" id="dataMeta">Loading finance.json…</p>
     </div>
     <button class="btn secondary" id="lockNow" type="button">Lock</button>
   </header>
+
+  <div id="profileBar" class="profileSeg hidden" role="tablist" aria-label="Profile filter">
+    <button type="button" data-profile="ankit" role="tab">Ankit</button>
+    <button type="button" data-profile="shivangi" role="tab">Shivangi</button>
+    <button type="button" data-profile="combined" role="tab">Combined</button>
+  </div>
 
   <section id="tab-current"></section>
 
@@ -177,7 +191,7 @@ tr.sub td:first-child{padding-left:22px;color:var(--muted)}
     </div>
     <div class="card">
       <h2>About the data</h2>
-      <p class="sub small" id="aboutData">Monthly snapshots (refreshed on the 28th) from INDmoney, Zerodha and statements; earlier history imported where available. Current view uses the latest snapshot.</p>
+      <p class="sub small" id="aboutData">Monthly snapshots (refreshed on the 28th) from INDmoney, Zerodha and statements; earlier history imported where available. Use the Ankit / Shivangi / Combined filter at the top — Combined aggregates both profiles. Current view uses the latest snapshot per profile.</p>
     </div>
   </section>
 </main>
@@ -277,10 +291,25 @@ $("#lockForm").onsubmit=async e=>{
 };
 $("#lockNow").onclick=()=>{localStorage.removeItem(SESSION_KEY);location.reload()};
 function openApp(){
-  $("#lock").classList.add("hidden");$("#app").classList.remove("hidden");$("#tabbar").classList.remove("hidden");
+  $("#lock").classList.add("hidden");$("#app").classList.remove("hidden");$("#tabbar").classList.remove("hidden");$("#profileBar").classList.remove("hidden");syncProfileBar();
   $("#setupToken").value=secrets.githubToken||"";
   loadData();
 }
+
+/* ---------- profile filter ---------- */
+const PROFILE_KEY="museFinanceProfileV1";
+let profile=["ankit","shivangi","combined"].includes(localStorage.getItem(PROFILE_KEY))?localStorage.getItem(PROFILE_KEY):"ankit";
+const profileLabel=id=>id==="combined"?"Combined":((DATA?.profiles||[]).find(p=>p.id===id)?.label||(id==="shivangi"?"Shivangi":"Ankit"));
+function syncProfileBar(){
+  $$("#profileBar button").forEach(b=>{const on=b.dataset.profile===profile;b.classList.toggle("active",on);b.setAttribute("aria-selected",on)});
+  const h=$("#headline");
+  if(h)h.innerHTML=profile==="combined"?"Where do we<br>stand?":profile==="shivangi"?"Where does<br>Shivangi stand?":"Where do I<br>stand?";
+}
+$$("#profileBar button").forEach(b=>b.onclick=()=>{
+  if(profile===b.dataset.profile)return;
+  profile=b.dataset.profile;localStorage.setItem(PROFILE_KEY,profile);syncProfileBar();
+  if(DATA)renderAll();
+});
 
 /* ---------- tabs ---------- */
 $$("#tabbar button").forEach(b=>b.onclick=()=>{
@@ -330,12 +359,49 @@ async function loadData(){
     renderEmpty("Could not load finance.json",err.message+" Check the token in Setup — it needs Contents read/write on ankitrana90/finance-data.");
   }
 }
-function snapshots(){
-  return [...(DATA?.snapshots||[])].filter(s=>s&&s.date).sort((a,b)=>a.date<b.date?-1:1);
+const profileOf=x=>x?.profile||"ankit"; // legacy rows without a profile are Ankit's
+function profileIds(){
+  const ids=(DATA?.profiles||[]).map(p=>p.id).filter(Boolean);
+  return ids.length?ids:["ankit","shivangi"];
 }
+function rawSnapshots(pid){
+  return [...(DATA?.snapshots||[])].filter(s=>s&&s.date&&profileOf(s)===pid).sort((a,b)=>a.date<b.date?-1:1);
+}
+let VIEW={accounts:[],loans:[],snaps:[],awaiting:[],present:[]};
+function computeView(){
+  const pids=profileIds();
+  if(profile!=="combined"){
+    VIEW={accounts:(DATA.accounts||[]).filter(a=>profileOf(a)===profile),
+      loans:(DATA.loans||[]).filter(l=>profileOf(l)===profile),
+      snaps:rawSnapshots(profile),awaiting:[],present:[profile]};
+    return VIEW;
+  }
+  // Combined: namespace ids per profile so identical account/loan ids never collide.
+  const accounts=(DATA.accounts||[]).map(a=>({...a,id:profileOf(a)+":"+a.id,_profile:profileOf(a)}));
+  const loans=(DATA.loans||[]).map(l=>({...l,id:profileOf(l)+":"+l.id,_profile:profileOf(l)}));
+  const byProfile=pids.map(pid=>({pid,snaps:rawSnapshots(pid)}));
+  const present=byProfile.filter(x=>x.snaps.length).map(x=>x.pid);
+  const awaiting=byProfile.filter(x=>!x.snaps.length).map(x=>x.pid);
+  const dates=[...new Set(byProfile.flatMap(x=>x.snaps.map(s=>s.date)))].sort();
+  const snaps=dates.map(date=>{
+    const values={},loanVals={},details={},notes=[];
+    for(const {pid,snaps:ps} of byProfile){
+      const s=[...ps].reverse().find(x=>x.date<=date); // latest snapshot at/before this month
+      if(!s)continue;
+      for(const [k,v] of Object.entries(s.values||{}))values[pid+":"+k]=v;
+      for(const [k,v] of Object.entries(s.loans||{}))loanVals[pid+":"+k]=v;
+      for(const [k,v] of Object.entries(s.details||{}))details[pid+":"+k]=v;
+      if(s.notes)notes.push(profileLabel(pid)+": "+s.notes);
+    }
+    return {date,values,loans:loanVals,details,notes:notes.join("\n\n")};
+  });
+  VIEW={accounts,loans,snaps,awaiting,present};
+  return VIEW;
+}
+function snapshots(){return VIEW.snaps}
 function themeTotals(snap){
   const totals={};
-  for(const a of DATA.accounts||[]){
+  for(const a of VIEW.accounts){
     const v=Number(snap.values?.[a.id]);
     if(Number.isFinite(v))totals[a.theme]=(totals[a.theme]||0)+v;
   }
@@ -351,15 +417,27 @@ function renderEmpty(title,body){
   const html=`<div class="card empty"><div class="glyph">₹</div><h2>${esc(title)}</h2><p>${esc(body)}</p></div>`;
   $("#tab-current").innerHTML=html;$("#trendBody").innerHTML=html;
 }
+function renderAwaiting(){
+  const name=profileLabel(profile);
+  const html=`<div class="card awaitHero"><div class="ring" aria-hidden="true"></div>
+    <div class="small muted" style="text-transform:uppercase;letter-spacing:.08em">Net worth</div>
+    <div class="big">—</div>
+    <h2>${esc(name)} — awaiting sync</h2>
+    <p class="sub">Connect INDmoney &amp; Kite to bring ${esc(name)}’s holdings in. Nothing is estimated or filled in until real data syncs — then this view, the allocation split and the trend will populate, and Combined will aggregate both profiles.</p></div>`;
+  $("#tab-current").innerHTML=html;$("#trendBody").innerHTML=html;
+}
 function renderAll(){
+  computeView();syncProfileBar();
   const snaps=snapshots();
   if(!snaps.length){
+    if(profile!=="combined"){$("#dataMeta").textContent=`${profileLabel(profile)} · awaiting sync`;renderAwaiting();return}
     $("#dataMeta").textContent="Connected to finance-data · no snapshots yet";
     renderEmpty("No snapshots yet","Your private finance-data repo is connected. Once statements are imported as monthly snapshots, current assets, loans, net worth and the trend will appear here.");
     return;
   }
   const latest=snaps[snaps.length-1];
-  $("#dataMeta").textContent=`As of ${niceDate(latest.date)} · ${snaps.length} snapshot${snaps.length===1?"":"s"} since ${niceDate(snaps[0].date)}`;
+  const awaitingNote=profile==="combined"&&VIEW.awaiting.length?` · ${VIEW.awaiting.map(profileLabel).join(", ")} awaiting sync`:"";
+  $("#dataMeta").textContent=`${profileLabel(profile)} · As of ${niceDate(latest.date)} · ${snaps.length} snapshot${snaps.length===1?"":"s"} since ${niceDate(snaps[0].date)}${awaitingNote}`;
   renderCurrent(latest,snaps);
   renderTrend();
 }
@@ -428,6 +506,7 @@ function renderCurrent(latest,snaps){
   const change=prev?net-prev.net:null;
   const ageDays=Math.floor((Date.now()-new Date(latest.date+"T00:00:00Z"))/86400000);
   let html="";
+  if(profile==="combined"&&VIEW.awaiting.length)html+=`<div class="warn">Combined currently includes ${esc(VIEW.present.map(profileLabel).join(" + ")||"no profiles")} only — ${esc(VIEW.awaiting.map(profileLabel).join(", "))} awaiting sync (INDmoney &amp; Kite). Totals will aggregate both once synced.</div>`;
   if(ageDays>45)html+=`<div class="warn">Latest snapshot is ${ageDays} days old (${esc(niceDate(latest.date))}). Import a newer statement set to refresh.</div>`;
   html+=donutCard(latest,themes,assets,net);
   html+=`<div class="card hero"><div class="label">Net worth</div><div class="big" title="${esc(inr(net))}">${esc(compact(net))}</div>
@@ -437,19 +516,19 @@ function renderCurrent(latest,snaps){
     <span>As of<b>${esc(niceDate(latest.date))}</b></span></div></div>`;
   (DATA.themes||[]).forEach((theme,i)=>{
     const amt=themes[theme.id]||0;
-    const accts=(DATA.accounts||[]).filter(a=>a.theme===theme.id);
+    const accts=VIEW.accounts.filter(a=>a.theme===theme.id);
     const rows=accts.map(a=>{
       const v=Number(latest.values?.[a.id]);
-      return `<div class="acct"><span>${esc(a.label)}${a.institution&&a.institution!==a.label?` <span class="muted small">${esc(a.institution)}</span>`:""}</span><b title="${esc(Number.isFinite(v)?inr(v):"")}">${Number.isFinite(v)?esc(compact(v)):"—"}</b></div>${holdingsHtml(latest,a.id)}`;
+      return `<div class="acct"><span>${esc(a.label)}${profile==="combined"&&a._profile?`<span class="profileTag">${esc(profileLabel(a._profile))}</span>`:""}${a.institution&&a.institution!==a.label?` <span class="muted small">${esc(a.institution)}</span>`:""}</span><b title="${esc(Number.isFinite(v)?inr(v):"")}">${Number.isFinite(v)?esc(compact(v)):"—"}</b></div>${holdingsHtml(latest,a.id)}`;
     }).join("");
     const share=assets>0?amt/assets*100:0;
     html+=`<div class="card"><details class="fold"${i<2?" open":""}><summary><div class="themeHead"><h2 style="margin:0">${esc(theme.label)}</h2><span style="display:flex;align-items:center;gap:8px"><span class="amt" title="${esc(inr(amt))}">${esc(compact(amt))}</span><span class="chev">›</span></span></div>
       <div class="bar"><i style="width:${Math.min(100,share).toFixed(1)}%;background:${colorFor(theme.id,i)}"></i></div>
       <div class="small muted">${share.toFixed(1)}% of assets · tap to ${"expand"}</div></summary><div class="foldBody">${rows}</div></details></div>`;
   });
-  const loanRows=(DATA.loans||[]).map(l=>{
+  const loanRows=VIEW.loans.map(l=>{
     const v=Number(latest.loans?.[l.id]);
-    return `<div class="acct"><span>${esc(l.label)}${l.lender?` <span class="muted small">${esc(l.lender)}</span>`:""}</span><b title="${esc(Number.isFinite(v)?inr(v):"")}">${Number.isFinite(v)?esc(compact(v)):"—"}</b></div>`;
+    return `<div class="acct"><span>${esc(l.label)}${profile==="combined"&&l._profile?`<span class="profileTag">${esc(profileLabel(l._profile))}</span>`:""}${l.lender?` <span class="muted small">${esc(l.lender)}</span>`:""}</span><b title="${esc(Number.isFinite(v)?inr(v):"")}">${Number.isFinite(v)?esc(compact(v)):"—"}</b></div>`;
   }).join("");
   html+=`<div class="card"><details class="fold"><summary><div class="themeHead"><h2 style="margin:0">Liabilities</h2><span style="display:flex;align-items:center;gap:8px"><span class="amt" title="${esc(inr(loans))}">${esc(compact(loans))}</span><span class="chev">›</span></span></div><div class="small muted">Cards, bills and loans · tap to expand</div></summary><div class="foldBody">${loanRows||'<p class="sub small">No loans recorded.</p>'}</div></details></div>`;
   if(latest.notes)html+=`<div class="card"><details class="fold"><summary><div class="themeHead"><h2 style="margin:0">Notes & sources</h2><span class="chev">›</span></div></summary><div class="foldBody"><p class="sub">${esc(latest.notes)}</p></div></details></div>`;
@@ -492,7 +571,7 @@ function trendGraph(snaps){
   const first=series[0],last=series[series.length-1];
   const growth=first.net!==0?((last.net-first.net)/Math.abs(first.net)*100):null;
   return `<div class="card"><h2>Assets by theme, net worth line</h2>
-    <p class="sub small">Monthly snapshots, ${esc(niceDate(snaps[0].date))} → ${esc(niceDate(snaps[snaps.length-1].date))}${growth!==null?` · net worth ${growth>=0?"+":""}${growth.toFixed(0)}% over the period`:""}</p>
+    <p class="sub small">${esc(profileLabel(profile))} · Monthly snapshots, ${esc(niceDate(snaps[0].date))} → ${esc(niceDate(snaps[snaps.length-1].date))}${growth!==null?` · net worth ${growth>=0?"+":""}${growth.toFixed(0)}% over the period`:""}</p>
     <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Stacked area chart of assets by theme with net worth line">
     <line x1="${padL}" y1="${y(0).toFixed(1)}" x2="${W-padR}" y2="${y(0).toFixed(1)}" stroke="#d1d5db"/>
     ${paths}<polyline points="${netLine}" fill="none" stroke="#111827" stroke-width="3" stroke-linejoin="round"/>${dots}${labels}</svg>
@@ -506,8 +585,8 @@ function trendTable(snaps){
   let rows="";
   themes.forEach(th=>{
     rows+=`<tr class="total"><td>${esc(th.label)}</td>${series.map(s=>cell(s.themes[th.id]||0)).join("")}</tr>`;
-    (DATA.accounts||[]).filter(a=>a.theme===th.id).forEach(a=>{
-      rows+=`<tr class="sub"><td>${esc(a.label)}</td>${series.map(s=>cell(Number(s.snap.values?.[a.id])||0)).join("")}</tr>`;
+    VIEW.accounts.filter(a=>a.theme===th.id).forEach(a=>{
+      rows+=`<tr class="sub"><td>${esc(a.label)}${profile==="combined"&&a._profile?` · ${esc(profileLabel(a._profile))}`:""}</td>${series.map(s=>cell(Number(s.snap.values?.[a.id])||0)).join("")}</tr>`;
     });
   });
   rows+=`<tr class="total"><td>Assets</td>${series.map(s=>cell(s.assets)).join("")}</tr>`;
