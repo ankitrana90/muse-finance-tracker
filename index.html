@@ -612,7 +612,7 @@ function trendTable(snaps){
   const head=`<tr><th></th>${series.map(s=>`<th style="width:${colW}px" title="${esc(niceDate(s.date))}">${esc(monthLabel(s.date))}</th>`).join("")}</tr>`;
   const cell=v=>`<td title="${esc(inr(v||0))}">${v?esc(compact(v)):"—"}</td>`;
   const shortLabel=l=>String(l).replace(" — none returned (gap)"," (gap)");
-  let rows="";
+  let rows=`<tr class="total"><td>Net worth</td>${series.map(s=>`<td title="${esc(inr(s.net))}">${esc(compact(s.net))}</td>`).join("")}</tr>`;
   themes.forEach(th=>{
     const accts=VIEW.accounts.filter(a=>a.theme===th.id);
     const open=trendOpen.has(th.id);
@@ -627,7 +627,6 @@ function trendTable(snaps){
   VIEW.loans.forEach(l=>{
     rows+=`<tr class="sub" data-group="__liabilities"${loanOpen?"":" hidden"}><td title="${esc(l.label)}">${esc(shortLabel(l.label))}${profile==="combined"&&l._profile?`<span class="trendProfile">${esc(profileLabel(l._profile))}</span>`:""}</td>${series.map(s=>cell(Number(s.snap.loans?.[l.id])||0)).join("")}</tr>`;
   });
-  rows+=`<tr class="total"><td>Net worth</td>${series.map(s=>`<td title="${esc(inr(s.net))}">${esc(compact(s.net))}</td>`).join("")}</tr>`;
   rows+=`<tr><td>Change vs prev</td>${series.map((s,i)=>{
     if(i===0)return "<td>—</td>";
     const ch=s.net-series[i-1].net;
