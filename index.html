@@ -683,7 +683,7 @@ function suffDefaults(){
     retireAmt:500,retireYear:2051,homeAmt:100,homeYear:2033,vehicleCost:25,vehicleCycle:7,vehicleFirstYear:2031,
     includeHome:1,includeVehicle:1,
     inflation:6,eduInflation:8,equityReturn:11,debtReturn:7,deriskDrag:0.25,salaryGrowth:8,
-    monthlySavings:profile==="shivangi"?0:164000,buffer:10,
+    monthlySavings:profile==="shivangi"?32970:profile==="combined"?254243:221273,buffer:10,
     rentEmi:50000,maintenance:10000,household:60000,lifestyle:25000,insurance:12000,travelLocal:8000,vehicleRunning:20000,
     tripsPerYear:2,tripAmt:200000,income:0,investSurplus:0,retireExpenseRatio:85,retireYears:25,includeRentRetire:0
   };
@@ -693,6 +693,8 @@ function loadSuff(){
   if(suffSettings&&suffProfileLoaded===profile)return suffSettings;
   let saved={};
   try{saved=JSON.parse(localStorage.getItem(SUFF_KEY+profile)||"{}")}catch{}
+  // Migrate pre-31-Dec-2026 savings defaults to the derived recurring totals.
+  if(saved.monthlySavings===(profile==="shivangi"?0:164000))delete saved.monthlySavings;
   suffSettings={...suffDefaults(),...saved};suffProfileLoaded=profile;
   return suffSettings;
 }
@@ -719,7 +721,7 @@ const SUFF_CONTROLS=[
   ["debtReturn","Debt return",0,14,0.5,"% / yr"],
   ["deriskDrag","De-risking / fees / tax drag",0,3,0.25,"% / yr"],
   ["salaryGrowth","Salary & savings growth",0,15,0.5,"% / yr"],
-  ["monthlySavings","Current monthly savings (SIP+NPS+EPF est.)",0,500000,1000,"₹ / mo"],
+  ["monthlySavings","Current monthly savings (all recurring)",0,500000,1000,"₹ / mo"],
   ["buffer","Keep aside — emergency buffer (excluded)",0,100,5,"₹ lakh"]]},
  {group:"Lifestyle — placeholders, not actuals (today's ₹, inflating)",items:[
   ["rentEmi","Home rent / EMI",0,300000,5000,"₹ / mo"],
@@ -866,7 +868,7 @@ function suffResultsHtml(st,c){
     <div class="acct"><span>Vehicle running</span><b>${esc(compact(st.vehicleRunning))}/mo</b></div>
     <div class="acct"><span>Vacations (${st.tripsPerYear} × ${esc(compact(st.tripAmt))}/yr)</span><b>${esc(compact(c.vacMonthly))}/mo</b></div>
     <div class="acct"><span><b>Total lifestyle expenses</b></span><b>${esc(compact(c.expenses))}/mo</b></div>
-    <div class="acct"><span>Current savings (SIP+NPS+EPF est.)</span><b>${esc(compact(st.monthlySavings))}/mo</b></div>
+    <div class="acct"><span>Current savings (all recurring)</span><b>${esc(compact(st.monthlySavings))}/mo</b></div>
     <div class="acct"><span>Total monthly outflow needed</span><b>${esc(compact(c.expenses+st.monthlySavings))}/mo</b></div>
     ${surplus===null?`<p class="small muted">Take-home income is not set (0), so savings capacity is unknown — set it below to check surplus. Expenses inflate at ${st.inflation}%/yr; no salary is assumed.</p>`
     :`<div class="acct"><span>Monthly surplus after expenses + SIP</span><b class="${surplus>=0?"pos":"neg"}">${esc(compact(surplus))}/mo</b></div>
@@ -891,7 +893,7 @@ function renderSufficiency(){
       <input type="range" data-suff-range="${key}" min="${min}" max="${max}" step="${step}" value="${st[key]}" aria-label="${esc(label)} slider">
     </div>`).join("")+"</div>").join("");
   body.innerHTML=`<div class="warn">Basis: <b>${esc(profileLabel(profile))}</b>${info.hasData?` · corpus as of ${esc(niceDate(info.asOf))}`:" · no snapshot loaded yet"}.
-    Goals are family goals in today's (2027) ₹.${profile==="shivangi"?" Shivangi's own SIPs are not in the tracker yet, so her default monthly savings is ₹0 — set it below or use Combined for the family verdict.":""} Lifestyle, home, vehicle and retirement-corpus defaults are <b>labelled placeholders, not actuals</b> — edit them and everything recalculates instantly. Settings persist on this device only, per profile.</div>
+    Goals are family goals in today's (2027) ₹.${profile==="shivangi"?" Shivangi default is her MF SIPs only; her NPS/EPF/PPF/RD contributions are gaps, so Combined understates family savings.":""} Lifestyle, home, vehicle and retirement-corpus defaults are <b>labelled placeholders, not actuals</b> — edit them and everything recalculates instantly. Settings persist on this device only, per profile.</div>
     <div id="suffResults"></div>
     ${controls}
     <div class="card"><h2>Options</h2>
@@ -905,7 +907,7 @@ function renderSufficiency(){
     <div class="card"><h2>Assumptions &amp; sources</h2><ul class="noteList">
       <li>Education ₹1 Cr at 18 (~2040) and ₹1 Cr higher education at 25 (~2047), marriage ₹50 L at 29 (~2051), retirement at 60 with ₹5 Cr placeholder — all in today's ₹, all editable above.</li>
       <li>Inflation ${st.inflation}%/yr, education inflation ${st.eduInflation}%/yr, equity ${st.equityReturn}% / debt ${st.debtReturn}% blended by current allocation, minus ${st.deriskDrag}% de-risking/fees/tax drag as goals near.</li>
-      <li>Savings estimate: Coin SIPs ₹1,452/day + ₹363/day + ₹1,210/week ≈ ₹60,500/mo, INDmoney SIPs ≈ ₹42,100/mo (amounts as returned by INDmoney, treated as monthly), Groww SIP ₹11,328/mo — about ₹1,14,000/mo known MF SIPs, plus a rounded NPS/EPF contribution estimate to reach the default. Shivangi's SIPs are not in the tracker yet, so Combined may understate savings. Edit the monthly savings figure to the real total.</li>
+      <li>Ankit recurring savings derived 31 Dec 2026 ≈ ₹2,21,273/mo: MF SIPs ≈ ₹1,25,314/mo (Coin ≈ ₹68,312, INDmoney ≈ ₹34,276, Groww ₹11,327, Paytm ₹11,399; CAS Dec-2026 debits, daily/weekly normalised), NPS ₹57,903 (corporate ₹39,903/mo + voluntary ≈ ₹18,000/mo avg Oct–Dec), EPF ₹18,500 (employee ₹15,500 + employer ₹917 + pension ₹2,083, Nov–Dec 2026 passbook), SSY ₹12,500/mo, PPF ≈ ₹7,056/mo estimated from Apr–Dec 2026 balance rise. Kotak Gold daily SIP stopped Oct 2026 (invalid/refund) — excluded. Shivangi ≈ ₹32,970/mo MF SIPs only (₹1,083/day, INDmoney via Don); her NPS/EPF/PPF/RD contributions are gaps, not nil. Combined default ₹2,54,243/mo therefore understates family savings.</li>
       <li>Savings grow ${st.salaryGrowth}%/yr with salary, continued employment to retirement; no salary amount is assumed unless you set take-home income.</li>
       <li>Lifestyle placeholders inflate at general inflation and drive the retirement-spend derivation and, once income is set, the savings-capacity check. Vacations are trips/year × cost/trip in today's ₹.</li>
       <li>Not modelled: tax on withdrawals beyond the drag, loan EMIs beyond the rent/EMI placeholder, insurance cover adequacy, or market volatility — treat the verdict as a planning estimate, not a guarantee.</li>
