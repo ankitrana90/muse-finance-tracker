@@ -125,6 +125,35 @@ tr.sub td:first-child{padding-left:22px;color:var(--muted)}
 .awaitHero{text-align:center;padding:34px 22px}
 .awaitHero .ring{width:92px;height:92px;margin:0 auto 14px;border-radius:50%;border:14px solid #e5e7eb;border-top-color:#0a7d4f;border-right-color:#0b5cad;opacity:.85}
 .awaitHero .big{font-size:44px;font-weight:800;letter-spacing:-.03em;color:var(--muted)}
+
+/* Sufficiency */
+.tabbar button{font-size:14.5px;padding:11px 1px;min-width:0;letter-spacing:-.01em}
+.suffHero .big{font-size:40px}
+.verdictPill{display:inline-block;padding:5px 12px;border-radius:99px;font-weight:800;font-size:14px;background:rgba(255,255,255,.2);color:#fff}
+.goalCard h2{font-size:19px}
+.goalGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;margin-top:10px}
+.goalGrid .k{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.goalGrid .v{font-size:18px;font-weight:750;font-variant-numeric:tabular-nums}
+.fundBar{height:10px;background:#eef2f7;border-radius:99px;overflow:hidden;margin:10px 0 4px}
+.fundBar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#0a7d4f,#0b5cad)}
+.fundBar i.short{background:linear-gradient(90deg,#c2410c,#d97706)}
+.ctl{padding:11px 0;border-top:1px solid var(--line)}
+.ctl:first-of-type{border-top:none}
+.ctlTop{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ctlTop label{margin:0;font-size:16px;flex:1}
+.ctlVal{display:flex;align-items:center;gap:5px;flex:none}
+.ctlVal input{width:92px;padding:8px 9px;font-size:16px;text-align:right;border-radius:10px}
+.ctlVal .unit{font-size:13px;color:var(--muted);min-width:26px}
+.ctl input[type=range]{width:100%;margin:8px 0 0;padding:0;border:none;accent-color:var(--accent);height:32px;background:transparent}
+.ctl .hint{font-size:13px;color:var(--muted);margin-top:2px}
+.togRow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line);font-weight:600}
+.togRow input{width:26px;height:26px;flex:none;accent-color:var(--accent)}
+.suffTable{width:100%;font-size:15px}
+.suffTable td,.suffTable th{padding:8px 4px}
+.suffTable td:first-child{position:static}
+.noteList{margin:8px 0 0;padding-left:20px;color:var(--muted);font-size:14.5px}
+.noteList li{margin:5px 0}
+@media (max-width:430px){.hero .big{font-size:38px}.goalGrid .v{font-size:17px}.ctlVal input{width:82px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -179,6 +208,7 @@ tr.sub td:first-child{padding-left:22px;color:var(--muted)}
     <nav class="tabbar hidden" id="tabbar" aria-label="Main tabs">
       <button data-tab="current" class="active" type="button">Current</button>
       <button data-tab="trend" type="button">Trend</button>
+      <button data-tab="sufficiency" type="button">Sufficiency</button>
       <button data-tab="setup" type="button">Setup</button>
     </nav>
   </div>
@@ -192,6 +222,8 @@ tr.sub td:first-child{padding-left:22px;color:var(--muted)}
     </div>
     <div id="trendBody"></div>
   </section>
+
+  <section id="tab-sufficiency" class="hidden"><div id="suffBody"></div></section>
 
   <section id="tab-setup" class="hidden">
     <div class="card">
@@ -330,8 +362,12 @@ $$("#profileBar button").forEach(b=>b.onclick=()=>{
 
 /* ---------- tabs ---------- */
 $$("#tabbar button").forEach(b=>b.onclick=()=>{
+  if(b.dataset.tab==="sufficiency"&&!localStorage.getItem("museFinanceSuffSeenV1")){
+    localStorage.setItem("museFinanceSuffSeenV1","1");
+    if(profile!=="combined"){profile="combined";localStorage.setItem(PROFILE_KEY,profile);syncProfileBar();if(DATA)renderAll()}
+  }
   $$("#tabbar button").forEach(x=>x.classList.toggle("active",x===b));
-  ["current","trend","setup"].forEach(t=>$("#tab-"+t).classList.toggle("hidden",t!==b.dataset.tab));
+  ["current","trend","sufficiency","setup"].forEach(t=>$("#tab-"+t).classList.toggle("hidden",t!==b.dataset.tab));
   window.scrollTo({top:0});
 });
 let trendView="table";
@@ -432,7 +468,7 @@ function totals(snap){
 }
 function renderEmpty(title,body){
   const html=`<div class="card empty"><div class="glyph">₹</div><h2>${esc(title)}</h2><p>${esc(body)}</p></div>`;
-  $("#tab-current").innerHTML=html;$("#trendBody").innerHTML=html;
+  $("#tab-current").innerHTML=html;$("#trendBody").innerHTML=html;renderSufficiency();
 }
 function renderAwaiting(){
   const name=profileLabel(profile);
@@ -441,7 +477,7 @@ function renderAwaiting(){
     <div class="big">—</div>
     <h2>${esc(name)} — awaiting sync</h2>
     <p class="sub">Connect INDmoney &amp; Kite to bring ${esc(name)}’s holdings in. Nothing is estimated or filled in until real data syncs — then this view, the allocation split and the trend will populate, and Combined will aggregate both profiles.</p></div>`;
-  $("#tab-current").innerHTML=html;$("#trendBody").innerHTML=html;
+  $("#tab-current").innerHTML=html;$("#trendBody").innerHTML=html;renderSufficiency();
 }
 function renderAll(){
   computeView();syncProfileBar();
@@ -457,6 +493,7 @@ function renderAll(){
   $("#dataMeta").textContent=`${profileLabel(profile)} · As of ${niceDate(latest.date)} · ${snaps.length} snapshot${snaps.length===1?"":"s"} since ${niceDate(snaps[0].date)}${awaitingNote}`;
   renderCurrent(latest,snaps);
   renderTrend();
+  renderSufficiency();
 }
 
 function donutCard(latest,themes,assets,net){
@@ -634,6 +671,267 @@ function trendTable(snaps){
   }).join("")}</tr>`;
   return `<div class="card"><h2>Monthly snapshots</h2><p class="sub small">Tap a theme to expand its accounts. Columns are snapshot months. Compact ₹ lakh/crore; exact amount on long-press/hover. Scroll sideways for older months.</p>
     <div class="tableWrap trendWrap"><table class="trend" style="width:${92+colW*series.length}px">${head}${rows}</table></div></div>`;
+}
+
+
+/* ---------- sufficiency ---------- */
+const SUFF_KEY="museFinanceSufficiencyV1:";
+const SUFF_BASE_YEAR=2027;
+function suffDefaults(){
+  return {
+    eduAmt:100,eduYear:2040,higherAmt:100,higherYear:2047,marriageAmt:50,marriageYear:2051,
+    retireAmt:500,retireYear:2051,homeAmt:100,homeYear:2033,vehicleCost:25,vehicleCycle:7,vehicleFirstYear:2031,
+    includeHome:1,includeVehicle:1,
+    inflation:6,eduInflation:8,equityReturn:11,debtReturn:7,deriskDrag:0.25,salaryGrowth:8,
+    monthlySavings:profile==="shivangi"?0:164000,buffer:10,
+    rentEmi:50000,maintenance:10000,household:60000,lifestyle:25000,insurance:12000,travelLocal:8000,vehicleRunning:20000,
+    tripsPerYear:2,tripAmt:200000,income:0,investSurplus:0,retireExpenseRatio:85,retireYears:25,includeRentRetire:0
+  };
+}
+let suffSettings=null,suffProfileLoaded="";
+function loadSuff(){
+  if(suffSettings&&suffProfileLoaded===profile)return suffSettings;
+  let saved={};
+  try{saved=JSON.parse(localStorage.getItem(SUFF_KEY+profile)||"{}")}catch{}
+  suffSettings={...suffDefaults(),...saved};suffProfileLoaded=profile;
+  return suffSettings;
+}
+function saveSuff(){try{localStorage.setItem(SUFF_KEY+profile,JSON.stringify(suffSettings))}catch{}}
+const SUFF_CONTROLS=[
+ {group:"Goals — in today's ₹ (2027 value)",items:[
+  ["eduAmt","Aaradhya education at 18",0,300,5,"₹ lakh"],
+  ["eduYear","Education year",2028,2060,1,"year"],
+  ["higherAmt","Higher education at 25",0,300,5,"₹ lakh"],
+  ["higherYear","Higher education year",2028,2065,1,"year"],
+  ["marriageAmt","Marriage at 29",0,200,5,"₹ lakh"],
+  ["marriageYear","Marriage year",2028,2070,1,"year"],
+  ["retireAmt","Retirement corpus at 60 (placeholder)",0,1500,25,"₹ lakh"],
+  ["retireYear","Retirement year (age 60 ≈ 2051)",2035,2070,1,"year"],
+  ["homeAmt","Home upgrade / purchase (placeholder)",0,500,10,"₹ lakh"],
+  ["homeYear","Home goal year",2027,2060,1,"year"],
+  ["vehicleCost","Vehicle replacement cost (placeholder)",0,100,5,"₹ lakh"],
+  ["vehicleCycle","Vehicle replacement cycle",3,15,1,"years"],
+  ["vehicleFirstYear","First vehicle replacement",2027,2050,1,"year"]]},
+ {group:"Assumptions",items:[
+  ["inflation","General inflation",0,12,0.5,"% / yr"],
+  ["eduInflation","Education inflation",0,15,0.5,"% / yr"],
+  ["equityReturn","Equity return",0,18,0.5,"% / yr"],
+  ["debtReturn","Debt return",0,14,0.5,"% / yr"],
+  ["deriskDrag","De-risking / fees / tax drag",0,3,0.25,"% / yr"],
+  ["salaryGrowth","Salary & savings growth",0,15,0.5,"% / yr"],
+  ["monthlySavings","Current monthly savings (SIP+NPS+EPF est.)",0,500000,1000,"₹ / mo"],
+  ["buffer","Keep aside — emergency buffer (excluded)",0,100,5,"₹ lakh"]]},
+ {group:"Lifestyle — placeholders, not actuals (today's ₹, inflating)",items:[
+  ["rentEmi","Home rent / EMI",0,300000,5000,"₹ / mo"],
+  ["maintenance","Society maintenance",0,100000,1000,"₹ / mo"],
+  ["household","Household expenses",0,300000,5000,"₹ / mo"],
+  ["lifestyle","Lifestyle / discretionary",0,300000,5000,"₹ / mo"],
+  ["insurance","Insurance premiums",0,100000,1000,"₹ / mo"],
+  ["travelLocal","Local travel / other",0,100000,1000,"₹ / mo"],
+  ["vehicleRunning","Vehicle running costs",0,100000,1000,"₹ / mo"],
+  ["tripsPerYear","Vacations per year",0,8,1,"trips"],
+  ["tripAmt","Cost per vacation trip",0,1000000,25000,"₹ / trip"],
+  ["income","Monthly take-home income (0 = not set)",0,1000000,5000,"₹ / mo"],
+  ["retireExpenseRatio","Retirement expenses vs today's lifestyle",30,150,5,"%"],
+  ["retireYears","Years in retirement to fund",10,40,1,"years"]]}
+];
+function pvOfMonthly(monthly,growth,r,years){
+  let pv=0,m=monthly;const months=Math.max(0,Math.round(years*12));
+  for(let i=0;i<months;i++){if(i&&i%12===0)m*=1+growth;pv+=m/Math.pow(1+r,(i+1)/12)}
+  return pv;
+}
+function suffCalc(st,corpus,equityPct){
+  const infl=st.inflation/100,eduInfl=st.eduInflation/100,g=st.salaryGrowth/100;
+  const blended=equityPct*st.equityReturn/100+(1-equityPct)*st.debtReturn/100;
+  const r=Math.max(-0.05,blended-st.deriskDrag/100);
+  const vacMonthly=st.tripsPerYear*st.tripAmt/12;
+  const expenses=st.rentEmi+st.maintenance+st.household+st.lifestyle+st.insurance+st.travelLocal+st.vehicleRunning+vacMonthly;
+  let effSavings=st.monthlySavings,capacityNote="";
+  if(st.income>0){
+    const affordable=Math.max(0,st.income-expenses);
+    if(affordable<st.monthlySavings){effSavings=affordable;capacityNote="Savings capped at income minus lifestyle expenses."}
+    else if(st.investSurplus){effSavings=affordable;capacityNote="Surplus above current SIP is invested."}
+  }
+  const retireMonthly=(expenses-(st.includeRentRetire?0:st.rentEmi))*st.retireExpenseRatio/100;
+  const realR=(1+r)/(1+infl)-1;
+  const annuity=realR>0.0001?(1-Math.pow(1+realR,-st.retireYears))/realR:st.retireYears;
+  const derivedRetireToday=retireMonthly*12*annuity; // corpus needed at retirement, in today's ₹
+  const retireTargetToday=Math.max(st.retireAmt*1e5,derivedRetireToday);
+  const yrs=y=>Math.max(0,y-SUFF_BASE_YEAR);
+  const goals=[];
+  const add=(id,label,amtToday,year,goalInfl,note)=>{
+    const n=yrs(year);
+    goals.push({id,label,amtToday,year,n,nominal:amtToday*Math.pow(1+goalInfl,n),
+      reqPV:amtToday*Math.pow((1+goalInfl)/(1+r),n),note:note||""});
+  };
+  if(st.includeHome&&st.homeAmt>0)add("home","Home upgrade / purchase",st.homeAmt*1e5,st.homeYear,infl,"Placeholder goal");
+  add("edu","Aaradhya education (18)",st.eduAmt*1e5,st.eduYear,eduInfl,"Education inflation");
+  add("higher","Higher education (25)",st.higherAmt*1e5,st.higherYear,eduInfl,"Education inflation");
+  add("marriage","Marriage (29)",st.marriageAmt*1e5,st.marriageYear,infl,"");
+  add("retire","Retirement (age 60)",retireTargetToday,st.retireYear,infl,
+    derivedRetireToday>st.retireAmt*1e5?"Expense-derived corpus is higher — used":"Placeholder corpus used");
+  if(st.includeVehicle&&st.vehicleCost>0){
+    let reqPV=0,nominal=0,count=0;const yearsList=[];
+    for(let y=st.vehicleFirstYear;y<=st.retireYear;y+=Math.max(1,st.vehicleCycle)){
+      const n=yrs(y);count++;yearsList.push(y);
+      reqPV+=st.vehicleCost*1e5*Math.pow((1+infl)/(1+r),n);
+      nominal+=st.vehicleCost*1e5*Math.pow(1+infl,n);
+      if(count>12)break;
+    }
+    if(count)goals.push({id:"vehicle",label:"Vehicle replacements ("+count+"×)",amtToday:st.vehicleCost*1e5*count,
+      year:st.vehicleFirstYear,n:yrs(st.vehicleFirstYear),nominal,reqPV,note:"Every "+st.vehicleCycle+" yrs: "+yearsList.join(", ")});
+  }
+  goals.sort((a,b)=>a.year-b.year||(a.id==="retire"?1:-1));
+  const usableCorpus=Math.max(0,corpus-st.buffer*1e5);
+  const pvSavings=pvOfMonthly(effSavings,g,r,yrs(st.retireYear));
+  const resources=usableCorpus+pvSavings;
+  const reqTotal=goals.reduce((x,y)=>x+y.reqPV,0);
+  // Waterfall: earlier goals earmarked first, retirement is residual.
+  let left=resources;
+  for(const goal of goals){
+    goal.allocPV=Math.min(left,goal.reqPV);left-=goal.allocPV;
+    goal.funding=goal.reqPV>0?goal.allocPV/goal.reqPV*100:100;
+    goal.shortPV=Math.max(0,goal.reqPV-goal.allocPV);
+    const factor=pvOfMonthly(1,g,r,Math.max(1,goal.n));
+    goal.extraMonthly=goal.shortPV>0&&factor>0?goal.shortPV/factor:0;
+  }
+  const surplusPV=resources-reqTotal;
+  const funding=reqTotal>0?resources/reqTotal*100:100;
+  const extraFactor=pvOfMonthly(1,g,r,Math.max(1,yrs(st.retireYear)));
+  const extraMonthly=surplusPV<0&&extraFactor>0?-surplusPV/extraFactor:0;
+  const verdict=funding>=110?"Sufficient":funding>=95?"Tight":"Short";
+  const scen=dr=>{
+    const rr=Math.max(-0.05,r+dr);
+    const req=goals.reduce((x,goal)=>{
+      if(goal.id==="vehicle"){
+        let v=0,c=0;for(let y=st.vehicleFirstYear;y<=st.retireYear&&c<13;y+=Math.max(1,st.vehicleCycle),c++)v+=st.vehicleCost*1e5*Math.pow((1+infl)/(1+rr),yrs(y));return x+v;
+      }
+      const gi=(goal.id==="edu"||goal.id==="higher")?eduInfl:infl;
+      return x+goal.amtToday*Math.pow((1+gi)/(1+rr),goal.n);
+    },0);
+    const res=usableCorpus+pvOfMonthly(effSavings,g,rr,yrs(st.retireYear));
+    return req>0?res/req*100:100;
+  };
+  return {blended,r,expenses,vacMonthly,effSavings,capacityNote,retireMonthly,derivedRetireToday,retireTargetToday,
+    goals,usableCorpus,pvSavings,resources,reqTotal,surplusPV,funding,extraMonthly,verdict,
+    scenLow:scen(-0.02),scenHigh:scen(0.01)};
+}
+function suffCorpus(){
+  const snaps=snapshots();
+  if(!DATA||!snaps.length)return {corpus:0,equityPct:0.63,asOf:"",hasData:false};
+  const latest=snaps[snaps.length-1],t=totals(latest);
+  const eq=(t.themes["mutual-funds"]||0)+(t.themes["stocks"]||0)+(t.themes["us-stocks"]||0);
+  return {corpus:t.net,equityPct:t.assets>0?Math.min(1,Math.max(0,eq/t.assets)):0.63,asOf:latest.date,hasData:true,assets:t.assets};
+}
+function suffResultsHtml(st,c){
+  const basis=profileLabel(profile);
+  const surplus=st.income>0?st.income-c.expenses-st.monthlySavings:null;
+  const capFuture=t=>{
+    if(!(st.income>0))return null;
+    const inc=st.income*Math.pow((1+st.salaryGrowth/100)/(1+st.inflation/100),t);
+    const exp=c.expenses; // in today's ₹, expenses inflate with general inflation
+    const sip=st.monthlySavings*Math.pow((1+st.salaryGrowth/100)/(1+st.inflation/100),t);
+    return inc-exp-sip;
+  };
+  const goalCards=c.goals.map(goal=>`<div class="card goalCard">
+    <div class="themeHead"><h2 style="margin:0">${esc(goal.label)}</h2><span class="amt">${goal.funding.toFixed(0)}%</span></div>
+    <div class="small muted">${goal.year} · ${compact(goal.amtToday)} in today's ₹ · ${compact(goal.nominal)} nominal then${goal.note?" · "+esc(goal.note):""}</div>
+    <div class="fundBar"><i class="${goal.funding<100?"short":""}" style="width:${Math.min(100,goal.funding).toFixed(1)}%"></i></div>
+    <div class="goalGrid">
+      <span><span class="k">Required today (PV)</span><br><span class="v" title="${esc(inr(goal.reqPV))}">${esc(compact(goal.reqPV))}</span></span>
+      <span><span class="k">Projected earmarked (PV)</span><br><span class="v" title="${esc(inr(goal.allocPV))}">${esc(compact(goal.allocPV))}</span></span>
+      <span><span class="k">${goal.shortPV>0?"Shortfall (PV)":"Surplus"}</span><br><span class="v ${goal.shortPV>0?"neg":"pos"}">${goal.shortPV>0?esc(compact(goal.shortPV)):"Funded ✓"}</span></span>
+      <span><span class="k">Extra SIP if short</span><br><span class="v">${goal.extraMonthly>0?esc(compact(goal.extraMonthly))+"/mo":"—"}</span></span>
+    </div>${goal.extraMonthly>0?`<div class="small muted">Extra starting monthly SIP, growing ${st.salaryGrowth}%/yr until ${goal.year}, to close this goal alone.</div>`:""}</div>`).join("");
+  return `<div class="card hero suffHero"><div class="label">Sufficiency · ${esc(basis)} basis</div>
+    <div class="big">${esc(c.verdict)}</div>
+    <span class="verdictPill">${c.funding.toFixed(0)}% funded</span>
+    <div class="row"><span>Required today (PV)<b title="${esc(inr(c.reqTotal))}">${esc(compact(c.reqTotal))}</b></span>
+    <span>Resources (PV)<b title="${esc(inr(c.resources))}">${esc(compact(c.resources))}</b></span>
+    <span>${c.surplusPV>=0?"Surplus":"Shortfall"} (PV)<b title="${esc(inr(c.surplusPV))}">${esc(compact(Math.abs(c.surplusPV)))}</b></span></div>
+    <p class="small" style="opacity:.92;margin:12px 0 0">${c.extraMonthly>0?`Extra SIP needed: <b>${esc(compact(c.extraMonthly))}/month</b> starting now, growing ${st.salaryGrowth}%/yr until retirement.`:"No extra SIP needed on these assumptions — current savings path covers all goals with the buffer kept aside."}
+    Sensitivity: returns −2% → ${c.scenLow.toFixed(0)}% funded · returns +1% → ${c.scenHigh.toFixed(0)}%.</p></div>
+  <div class="card"><h2>How the projection is built</h2>
+    <div class="acct"><span>Current net worth (${esc(basis)})</span><b>${esc(compact(suffCorpus().corpus))}</b></div>
+    <div class="acct"><span>Less emergency buffer kept aside</span><b>−${esc(compact(st.buffer*1e5))}</b></div>
+    <div class="acct"><span>PV of future savings (${esc(compact(c.effSavings))}/mo, +${st.salaryGrowth}%/yr)</span><b>${esc(compact(c.pvSavings))}</b></div>
+    <div class="acct"><span>Equity share from current allocation</span><b>${(suffCorpus().equityPct*100).toFixed(0)}%</b></div>
+    <div class="acct"><span>Blended return → after de-risk drag</span><b>${(c.blended*100).toFixed(1)}% → ${(c.r*100).toFixed(1)}%</b></div>
+    ${c.capacityNote?`<p class="small muted">${esc(c.capacityNote)}</p>`:""}
+    <p class="small muted">Earlier goals are earmarked first; retirement is the residual. Required/projected are present values in today's ₹, so they compare directly with today's corpus. Nominal goal amounts are shown on each goal card.</p></div>
+  ${goalCards}
+  <div class="card"><h2>Lifestyle &amp; savings capacity</h2>
+    <div class="acct"><span>Housing (rent/EMI + maintenance)</span><b>${esc(compact(st.rentEmi+st.maintenance))}/mo</b></div>
+    <div class="acct"><span>Household + lifestyle + insurance + local travel</span><b>${esc(compact(st.household+st.lifestyle+st.insurance+st.travelLocal))}/mo</b></div>
+    <div class="acct"><span>Vehicle running</span><b>${esc(compact(st.vehicleRunning))}/mo</b></div>
+    <div class="acct"><span>Vacations (${st.tripsPerYear} × ${esc(compact(st.tripAmt))}/yr)</span><b>${esc(compact(c.vacMonthly))}/mo</b></div>
+    <div class="acct"><span><b>Total lifestyle expenses</b></span><b>${esc(compact(c.expenses))}/mo</b></div>
+    <div class="acct"><span>Current savings (SIP+NPS+EPF est.)</span><b>${esc(compact(st.monthlySavings))}/mo</b></div>
+    <div class="acct"><span>Total monthly outflow needed</span><b>${esc(compact(c.expenses+st.monthlySavings))}/mo</b></div>
+    ${surplus===null?`<p class="small muted">Take-home income is not set (0), so savings capacity is unknown — set it below to check surplus. Expenses inflate at ${st.inflation}%/yr; no salary is assumed.</p>`
+    :`<div class="acct"><span>Monthly surplus after expenses + SIP</span><b class="${surplus>=0?"pos":"neg"}">${esc(compact(surplus))}/mo</b></div>
+      <div class="acct"><span>Savings rate</span><b>${(st.monthlySavings/st.income*100).toFixed(0)}% of take-home</b></div>
+      <div class="acct"><span>Surplus in 5 / 10 yrs (today's ₹)</span><b>${esc(compact(capFuture(5)))} / ${esc(compact(capFuture(10)))}</b></div>
+      <p class="small muted">Income and SIP grow ${st.salaryGrowth}%/yr, expenses inflate ${st.inflation}%/yr, continued employment assumed.</p>`}
+  </div>
+  <div class="card"><h2>Retirement expense check</h2>
+    <div class="acct"><span>Derived retirement spend (today's ₹)</span><b>${esc(compact(c.retireMonthly))}/mo</b></div>
+    <div class="acct"><span>Corpus that spend needs (${st.retireYears} yrs, today's ₹)</span><b>${esc(compact(c.derivedRetireToday))}</b></div>
+    <div class="acct"><span>Placeholder corpus</span><b>${esc(compact(st.retireAmt*1e5))}</b></div>
+    <div class="acct"><span><b>Target used (higher of the two)</b></span><b>${esc(compact(c.retireTargetToday))}</b></div>
+    <p class="small muted">Derived spend = ${st.retireExpenseRatio}% of today's lifestyle${st.includeRentRetire?" including rent/EMI":" excluding rent/EMI (housing assumed sorted)"}, including vacations and vehicle running, inflating at ${st.inflation}%/yr in retirement.</p></div>`;
+}
+function renderSufficiency(){
+  const body=$("#suffBody");if(!body)return;
+  const st=loadSuff(),info=suffCorpus();
+  const controls=SUFF_CONTROLS.map(sec=>`<div class="card"><h2>${esc(sec.group)}</h2>`+
+    sec.items.map(([key,label,min,max,step,unit])=>`<div class="ctl">
+      <div class="ctlTop"><label for="suff-${key}">${esc(label)}</label>
+      <span class="ctlVal"><input id="suff-${key}" data-suff="${key}" type="number" inputmode="decimal" min="${min}" max="${max}" step="${step}" value="${st[key]}"><span class="unit">${esc(unit)}</span></span></div>
+      <input type="range" data-suff-range="${key}" min="${min}" max="${max}" step="${step}" value="${st[key]}" aria-label="${esc(label)} slider">
+    </div>`).join("")+"</div>").join("");
+  body.innerHTML=`<div class="warn">Basis: <b>${esc(profileLabel(profile))}</b>${info.hasData?` · corpus as of ${esc(niceDate(info.asOf))}`:" · no snapshot loaded yet"}.
+    Goals are family goals in today's (2027) ₹.${profile==="shivangi"?" Shivangi's own SIPs are not in the tracker yet, so her default monthly savings is ₹0 — set it below or use Combined for the family verdict.":""} Lifestyle, home, vehicle and retirement-corpus defaults are <b>labelled placeholders, not actuals</b> — edit them and everything recalculates instantly. Settings persist on this device only, per profile.</div>
+    <div id="suffResults"></div>
+    ${controls}
+    <div class="card"><h2>Options</h2>
+      <label class="togRow"><span>Include home upgrade goal</span><input type="checkbox" data-suff-toggle="includeHome" ${st.includeHome?"checked":""}></label>
+      <label class="togRow"><span>Include vehicle replacements</span><input type="checkbox" data-suff-toggle="includeVehicle" ${st.includeVehicle?"checked":""}></label>
+      <label class="togRow"><span>Invest surplus above current SIP (if income set)</span><input type="checkbox" data-suff-toggle="investSurplus" ${st.investSurplus?"checked":""}></label>
+      <label class="togRow"><span>Include rent/EMI in retirement spend</span><input type="checkbox" data-suff-toggle="includeRentRetire" ${st.includeRentRetire?"checked":""}></label>
+      <div style="height:14px"></div>
+      <button class="btn secondary" id="suffReset" type="button" style="width:100%">Reset ${esc(profileLabel(profile))} sufficiency defaults</button>
+    </div>
+    <div class="card"><h2>Assumptions &amp; sources</h2><ul class="noteList">
+      <li>Education ₹1 Cr at 18 (~2040) and ₹1 Cr higher education at 25 (~2047), marriage ₹50 L at 29 (~2051), retirement at 60 with ₹5 Cr placeholder — all in today's ₹, all editable above.</li>
+      <li>Inflation ${st.inflation}%/yr, education inflation ${st.eduInflation}%/yr, equity ${st.equityReturn}% / debt ${st.debtReturn}% blended by current allocation, minus ${st.deriskDrag}% de-risking/fees/tax drag as goals near.</li>
+      <li>Savings estimate: Coin SIPs ₹1,452/day + ₹363/day + ₹1,210/week ≈ ₹60,500/mo, INDmoney SIPs ≈ ₹42,100/mo (amounts as returned by INDmoney, treated as monthly), Groww SIP ₹11,328/mo — about ₹1,14,000/mo known MF SIPs, plus a rounded NPS/EPF contribution estimate to reach the default. Shivangi's SIPs are not in the tracker yet, so Combined may understate savings. Edit the monthly savings figure to the real total.</li>
+      <li>Savings grow ${st.salaryGrowth}%/yr with salary, continued employment to retirement; no salary amount is assumed unless you set take-home income.</li>
+      <li>Lifestyle placeholders inflate at general inflation and drive the retirement-spend derivation and, once income is set, the savings-capacity check. Vacations are trips/year × cost/trip in today's ₹.</li>
+      <li>Not modelled: tax on withdrawals beyond the drag, loan EMIs beyond the rent/EMI placeholder, insurance cover adequacy, or market volatility — treat the verdict as a planning estimate, not a guarantee.</li>
+    </ul></div>`;
+  const update=()=>{
+    const info2=suffCorpus();
+    $("#suffResults").innerHTML=suffResultsHtml(st,suffCalc(st,info2.corpus,info2.equityPct));
+  };
+  $$("#suffBody [data-suff]").forEach(inp=>inp.addEventListener("input",()=>{
+    const v=parseFloat(inp.value);if(!Number.isFinite(v))return;
+    st[inp.dataset.suff]=v;saveSuff();
+    const rg=document.querySelector(`[data-suff-range="${inp.dataset.suff}"]`);if(rg)rg.value=v;
+    update();
+  }));
+  $$("#suffBody [data-suff-range]").forEach(rg=>rg.addEventListener("input",()=>{
+    const v=parseFloat(rg.value);st[rg.dataset.suffRange]=v;saveSuff();
+    const inp=document.querySelector(`[data-suff="${rg.dataset.suffRange}"]`);if(inp)inp.value=v;
+    update();
+  }));
+  $$("#suffBody [data-suff-toggle]").forEach(t=>t.addEventListener("change",()=>{
+    st[t.dataset.suffToggle]=t.checked?1:0;saveSuff();update();
+  }));
+  $("#suffReset").onclick=()=>{
+    localStorage.removeItem(SUFF_KEY+profile);suffSettings=null;suffProfileLoaded="";renderSufficiency();
+  };
+  update();
 }
 
 /* ---------- boot ---------- */
