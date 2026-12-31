@@ -18,7 +18,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:radial-gradient(900px 500px at 85% -10%,rgba(10,125,79,.14),transparent 60%),radial-gradient(700px 420px at -10% 30%,rgba(11,92,173,.10),transparent 60%),var(--bg);background-attachment:fixed;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:17px;line-height:1.45}
 .hidden{display:none!important}
-.wrap{max-width:760px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 18px calc(110px + env(safe-area-inset-bottom))}
+.wrap{max-width:760px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 18px calc(36px + env(safe-area-inset-bottom))}
 h1{font-size:34px;line-height:1.12;letter-spacing:-.02em;margin:14px 0 6px}
 h2{font-size:21px;margin:0 0 10px;letter-spacing:-.01em}
 .sub{color:var(--muted);margin:0}
@@ -57,8 +57,9 @@ input,select{width:100%;padding:13px 14px;border:1px solid var(--line);border-ra
 .stayRow input[type=checkbox]{width:24px;height:24px;flex:none;margin-top:2px}
 .stayRow select{width:auto;flex:none}
 .lockWrap{max-width:460px;margin:0 auto;padding:calc(28px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom))}
-.tabbar{position:fixed;left:14px;right:14px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:732px;margin:0 auto;background:rgba(255,255,255,.62);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);border:1px solid rgba(255,255,255,.65);border-radius:30px;display:flex;padding:8px;box-shadow:0 18px 44px -12px rgba(7,59,42,.35),inset 0 1px 0 rgba(255,255,255,.8);z-index:20}
-.tabbar button{flex:1;border:none;background:transparent;padding:13px 4px;border-radius:22px;font-size:16px;font-weight:650;color:var(--muted);cursor:pointer;min-height:58px;transition:all .3s var(--ease)} .tabbar button:active{transform:scale(.96)}
+.topBars{position:sticky;top:calc(8px + env(safe-area-inset-top));z-index:20;margin:16px 0 4px;padding:6px;background:rgba(255,255,255,.58);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);border:1px solid rgba(255,255,255,.7);border-radius:24px;box-shadow:0 18px 44px -16px rgba(7,59,42,.38),inset 0 1px 0 rgba(255,255,255,.85);display:flex;flex-direction:column;gap:6px}
+.tabbar{display:flex;gap:4px;background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.65);border-radius:18px;padding:4px}
+.tabbar button{flex:1;border:none;background:transparent;padding:11px 4px;border-radius:14px;font-size:16px;font-weight:650;color:var(--muted);cursor:pointer;min-height:50px;transition:all .3s var(--ease)} .tabbar button:active{transform:scale(.96)}
 .tabbar button.active{background:linear-gradient(150deg,#0a7d4f,#0b5cad);color:#fff;box-shadow:0 8px 20px -6px rgba(10,125,79,.55)}
 .seg{display:flex;background:#eef2f7;border-radius:13px;padding:4px;margin:14px 0}
 .seg button{flex:1;border:none;background:transparent;padding:10px;border-radius:10px;font-size:16px;font-weight:650;color:var(--muted);cursor:pointer}
@@ -72,9 +73,14 @@ th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:
 .tableWrap.trendWrap::-webkit-scrollbar{display:none}
 table.trend{font-size:13.5px;table-layout:fixed}
 table.trend th,table.trend td{padding:8px 6px;font-variant-numeric:tabular-nums;vertical-align:top}
-table.trend th:not(:first-child),table.trend td:not(:first-child){min-width:78px}
-table.trend th:first-child,table.trend td:first-child{width:100px;min-width:100px;max-width:100px;white-space:normal;overflow-wrap:break-word;line-height:1.25;padding-left:14px;z-index:2;box-shadow:1px 0 0 var(--line)}
-table.trend tr.sub td:first-child{padding-left:20px}
+table.trend th:not(:first-child),table.trend td:not(:first-child){min-width:74px}
+table.trend th:first-child,table.trend td:first-child{width:92px;min-width:92px;max-width:92px;white-space:normal;overflow-wrap:break-word;line-height:1.25;padding-left:12px;z-index:2;box-shadow:1px 0 0 var(--line)}
+.trendToggle{display:flex;align-items:flex-start;gap:5px;width:100%;border:none;background:none;padding:2px 0;margin:0;font:inherit;font-weight:800;color:inherit;text-align:left;cursor:pointer;min-height:32px}
+.trendToggle .chev{flex:none;color:var(--muted);font-size:17px;line-height:1.1;transition:transform .3s var(--ease)}
+.trendToggle[aria-expanded="true"] .chev{transform:rotate(90deg)}
+.trendToggle .cnt{font-size:11px;font-weight:650;color:var(--muted)}
+table.trend tr.sub[hidden]{display:none}
+table.trend tr.sub td:first-child{padding-left:24px}
 .trendProfile{display:block;font-size:11.5px;font-weight:650;color:var(--accent)}
 th{color:var(--muted);font-weight:650}
 .pos{color:var(--accent)}.neg{color:var(--red)}
@@ -82,7 +88,7 @@ th{color:var(--muted);font-weight:650}
 .legend i{width:12px;height:12px;border-radius:4px;display:inline-block;margin-right:6px}
 .empty{text-align:center;padding:38px 22px;color:var(--muted)}
 .empty .glyph{font-size:44px}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));background:#111827;color:#fff;padding:12px 18px;border-radius:14px;max-width:90vw;z-index:40;font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom));background:#111827;color:#fff;padding:12px 18px;border-radius:14px;max-width:90vw;z-index:40;font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 .toast.error{background:#b91c1c}
 svg text{font-family:inherit}
 .donutWrap{display:flex;flex-direction:column;align-items:center;gap:6px}
@@ -111,8 +117,8 @@ table.hold th:first-child{background:transparent;position:static}
 .holdSrc{font-size:12.5px;color:var(--muted);padding:0 0 10px}
 tr.total td{font-weight:800;border-top:2px solid var(--line)}
 tr.sub td:first-child{padding-left:22px;color:var(--muted)}
-.profileSeg{position:sticky;top:calc(10px + env(safe-area-inset-top));z-index:15;display:flex;gap:4px;background:rgba(255,255,255,.66);backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);border:1px solid rgba(255,255,255,.7);border-radius:20px;padding:5px;margin:16px 0 4px;box-shadow:0 14px 34px -16px rgba(7,59,42,.35),inset 0 1px 0 rgba(255,255,255,.85)}
-.profileSeg button{flex:1;border:none;background:transparent;padding:11px 4px;border-radius:15px;font-size:16px;font-weight:680;color:var(--muted);cursor:pointer;min-height:50px;transition:all .3s var(--ease)}
+.profileSeg{display:flex;gap:4px;background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.65);border-radius:18px;padding:4px}
+.profileSeg button{flex:1;border:none;background:transparent;padding:11px 4px;border-radius:14px;font-size:16px;font-weight:680;color:var(--muted);cursor:pointer;min-height:50px;transition:all .3s var(--ease)}
 .profileSeg button:active{transform:scale(.96)}
 .profileSeg button.active{background:linear-gradient(150deg,#0a7d4f,#0b5cad);color:#fff;box-shadow:0 8px 20px -6px rgba(10,125,79,.55)}
 .profileTag{display:inline-block;font-size:12px;font-weight:700;color:var(--accent);background:#e7f4ec;border-radius:99px;padding:2px 8px;margin-left:6px;vertical-align:2px}
@@ -164,10 +170,17 @@ tr.sub td:first-child{padding-left:22px;color:var(--muted)}
     <button class="btn secondary" id="lockNow" type="button">Lock</button>
   </header>
 
-  <div id="profileBar" class="profileSeg hidden" role="tablist" aria-label="Profile filter">
-    <button type="button" data-profile="ankit" role="tab">Ankit</button>
-    <button type="button" data-profile="shivangi" role="tab">Shivangi</button>
-    <button type="button" data-profile="combined" role="tab">Combined</button>
+  <div class="topBars" id="topBars">
+    <div id="profileBar" class="profileSeg hidden" role="tablist" aria-label="Profile filter">
+      <button type="button" data-profile="ankit" role="tab">Ankit</button>
+      <button type="button" data-profile="shivangi" role="tab">Shivangi</button>
+      <button type="button" data-profile="combined" role="tab">Combined</button>
+    </div>
+    <nav class="tabbar hidden" id="tabbar" aria-label="Main tabs">
+      <button data-tab="current" class="active" type="button">Current</button>
+      <button data-tab="trend" type="button">Trend</button>
+      <button data-tab="setup" type="button">Setup</button>
+    </nav>
   </div>
 
   <section id="tab-current"></section>
@@ -205,11 +218,6 @@ tr.sub td:first-child{padding-left:22px;color:var(--muted)}
   </section>
 </main>
 
-<nav class="tabbar hidden" id="tabbar" aria-label="Main tabs">
-  <button data-tab="current" class="active" type="button">Current</button>
-  <button data-tab="trend" type="button">Trend</button>
-  <button data-tab="setup" type="button">Setup</button>
-</nav>
 <div id="toast" class="toast hidden" role="status"></div>
 
 <script>
@@ -544,6 +552,14 @@ function renderCurrent(latest,snaps){
   $("#tab-current").innerHTML=html;
   wireDonut(net);
 }
+const trendOpen=new Set(); // theme ids expanded in Trend table; default all collapsed
+document.addEventListener("click",e=>{
+  const btn=e.target.closest?.(".trendToggle");if(!btn)return;
+  const id=btn.dataset.group,open=!trendOpen.has(id);
+  if(open)trendOpen.add(id);else trendOpen.delete(id);
+  btn.setAttribute("aria-expanded",open);
+  $$("#trendBody tr.sub").forEach(r=>{if(r.dataset.group===id)r.hidden=!open});
+});
 function renderTrend(){
   const snaps=snapshots();
   if(!snaps.length)return;
@@ -592,27 +608,33 @@ function trendTable(snaps){
   const monthLabel=d=>{const dt=new Date(d+"T00:00:00");return dt.toLocaleDateString("en-GB",{month:"short"})+" ’"+String(dt.getFullYear()).slice(2)};
   /* Exact table width: fixed layout would otherwise stretch the label column when few months exist */
   const avail=Math.min(window.innerWidth||390,760)-38;
-  const colW=Math.max(78,Math.min(150,Math.floor((avail-100)/Math.max(series.length,1))||78));
+  const colW=Math.max(74,Math.min(150,Math.floor((avail-92)/Math.max(series.length,1))||74));
   const head=`<tr><th></th>${series.map(s=>`<th style="width:${colW}px" title="${esc(niceDate(s.date))}">${esc(monthLabel(s.date))}</th>`).join("")}</tr>`;
   const cell=v=>`<td title="${esc(inr(v||0))}">${v?esc(compact(v)):"—"}</td>`;
   const shortLabel=l=>String(l).replace(" — none returned (gap)"," (gap)");
   let rows="";
   themes.forEach(th=>{
-    rows+=`<tr class="total"><td title="${esc(th.label)}">${esc(shortLabel(th.label))}</td>${series.map(s=>cell(s.themes[th.id]||0)).join("")}</tr>`;
-    VIEW.accounts.filter(a=>a.theme===th.id).forEach(a=>{
-      rows+=`<tr class="sub"><td title="${esc(a.label)}">${esc(shortLabel(a.label))}${profile==="combined"&&a._profile?`<span class="trendProfile">${esc(profileLabel(a._profile))}</span>`:""}</td>${series.map(s=>cell(Number(s.snap.values?.[a.id])||0)).join("")}</tr>`;
+    const accts=VIEW.accounts.filter(a=>a.theme===th.id);
+    const open=trendOpen.has(th.id);
+    rows+=`<tr class="total"><td title="${esc(th.label)}"><button type="button" class="trendToggle" data-group="${esc(th.id)}" aria-expanded="${open}" aria-label="${open?"Collapse":"Expand"} ${esc(th.label)} accounts"><span class="chev">›</span><span>${esc(shortLabel(th.label))} <span class="cnt">(${accts.length})</span></span></button></td>${series.map(s=>cell(s.themes[th.id]||0)).join("")}</tr>`;
+    accts.forEach(a=>{
+      rows+=`<tr class="sub" data-group="${esc(th.id)}"${open?"":" hidden"}><td title="${esc(a.label)}">${esc(shortLabel(a.label))}${profile==="combined"&&a._profile?`<span class="trendProfile">${esc(profileLabel(a._profile))}</span>`:""}</td>${series.map(s=>cell(Number(s.snap.values?.[a.id])||0)).join("")}</tr>`;
     });
   });
   rows+=`<tr class="total"><td>Assets</td>${series.map(s=>cell(s.assets)).join("")}</tr>`;
-  rows+=`<tr><td>Liabilities</td>${series.map(s=>cell(s.loans)).join("")}</tr>`;
+  const loanOpen=trendOpen.has("__liabilities");
+  rows+=`<tr class="total"><td><button type="button" class="trendToggle" data-group="__liabilities" aria-expanded="${loanOpen}" aria-label="${loanOpen?"Collapse":"Expand"} Liabilities accounts"><span class="chev">›</span><span>Liabilities <span class="cnt">(${VIEW.loans.length})</span></span></button></td>${series.map(s=>cell(s.loans)).join("")}</tr>`;
+  VIEW.loans.forEach(l=>{
+    rows+=`<tr class="sub" data-group="__liabilities"${loanOpen?"":" hidden"}><td title="${esc(l.label)}">${esc(shortLabel(l.label))}${profile==="combined"&&l._profile?`<span class="trendProfile">${esc(profileLabel(l._profile))}</span>`:""}</td>${series.map(s=>cell(Number(s.snap.loans?.[l.id])||0)).join("")}</tr>`;
+  });
   rows+=`<tr class="total"><td>Net worth</td>${series.map(s=>`<td title="${esc(inr(s.net))}">${esc(compact(s.net))}</td>`).join("")}</tr>`;
   rows+=`<tr><td>Change vs prev</td>${series.map((s,i)=>{
     if(i===0)return "<td>—</td>";
     const ch=s.net-series[i-1].net;
     return `<td class="${ch>=0?"pos":"neg"}" title="${esc(inr(ch))}">${ch>=0?"+":"−"}${esc(compact(Math.abs(ch)))}</td>`;
   }).join("")}</tr>`;
-  return `<div class="card"><h2>Monthly snapshots</h2><p class="sub small">Rows are themes and accounts; columns are snapshot months. Compact ₹ lakh/crore; exact amount on long-press/hover. Scroll sideways for older months.</p>
-    <div class="tableWrap trendWrap"><table class="trend" style="width:${100+colW*series.length}px">${head}${rows}</table></div></div>`;
+  return `<div class="card"><h2>Monthly snapshots</h2><p class="sub small">Tap a theme to expand its accounts. Columns are snapshot months. Compact ₹ lakh/crore; exact amount on long-press/hover. Scroll sideways for older months.</p>
+    <div class="tableWrap trendWrap"><table class="trend" style="width:${92+colW*series.length}px">${head}${rows}</table></div></div>`;
 }
 
 /* ---------- boot ---------- */
